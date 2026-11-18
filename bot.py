@@ -1,5 +1,5 @@
 import os
-import time  # <--- ADD THIS LINE HERE
+import time
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import telebot
@@ -27,8 +27,26 @@ def run_web():
 # ----------------------------------------
 
 
+# --- Persistent User Tracking Functions ---
+def load_users():
+    try:
+        with open("known_users.txt", "r") as f:
+            return set(int(line.strip()) for line in f if line.strip().isdigit())
+    except FileNotFoundError:
+        return set()
+
+def save_user(user_id):
+    users = load_users()
+    if user_id not in users:
+        with open("known_users.txt", "a") as f:
+            f.write(f"{user_id}\n")
+# ----------------------------------------
+
+
+# 1. START COMMAND
 @bot.message_handler(commands=["start"])
 def send_welcome(message):
+    save_user(message.chat.id)  # Automatically saves every user permanently
     markup = InlineKeyboardMarkup()
     markup.add(
         InlineKeyboardButton(
@@ -47,6 +65,86 @@ def send_welcome(message):
     )
 
 
+# 2. SECRET DAILY LOGS BROADCAST COMMAND (/dailylogs maxlikes)
+@bot.message_handler(commands=["dailylogs"])
+def send_daily_image_logs(message):
+    parts = message.text.split()
+    
+    # Requires typing: /dailylogs maxlikes. Otherwise, the bot completely ignores it.
+    if len(parts) < 2 or parts[1] != "maxlikes":
+        return
+
+    # Your shared image link
+    image_url = "https://yourimageshare.com/ib/EI2sRAHKKk"
+
+    # List of all 3 player reports matching your exact formatting, quotes, and spacing
+    daily_reports = [
+        (
+            "✔️ <b>AUTOLIKE SUCCESSFUL</b>\n"
+            "➖➖➖➖➖➖➖➖ ”\n\n"
+            "😎 Player: ᎪvᴀㅤLᴀㅤRᴏꜱiᴇ\n"
+            "✅ UID: <code>1456962947</code>\n"
+            "🌏 Region: ind\n"
+            "📉 Before: 19381\n"
+            "📈 After: 19597\n"
+            "❤️‍🔥 Likes Given: 216\n"
+            "📉 Total Likes: 5284\n\n"
+            "➖➖➖➖➖➖➖➖\n"
+            "⌛ Progress: 9/9"
+        ),
+        (
+            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
+            "➖➖➖➖➖➖➖➖ ”\n\n"
+            "😎 Player: Ｍｒㅤᴘʀᴇᴍㅤ☂\n"
+            "✅ UID: <code>1209815772</code>\n"
+            "🌏 Region: ind\n"
+            "📉 Before: 32371\n"
+            "📈 After: 32589\n"
+            "❤️‍🔥 Likes Given: 218\n"
+            "📊 Total Likes: 10759\n\n"
+            "➖➖➖➖➖➖➖➖\n"
+            "⏸ Progress: 7/9"
+        ),
+        (
+            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
+            "➖➖➖➖➖➖➖➖ ”\n\n"
+            "😀 Player: ᭄✮Ãshok꧁༒☬\n"
+            "✔️ UID: <code>2049388234</code>\n"
+            "🌏 Region: ind\n"
+            "📉 Before: 18083\n"
+            "📈 After: 18299\n"
+            "❤️‍🔥 Likes Given: 216\n"
+            "📉 Total Likes: 10016\n\n"
+            "➖➖➖➖➖➖➖➖\n"
+            "⏸ Progress: 8/9"
+        )
+    ]
+
+    active_users = load_users()
+    if not active_users:
+        active_users = {message.chat.id}
+
+    sent_count = 0
+
+    # Loop through each active user and send each card as a separate photo message
+    for user_id in active_users:
+        for caption_text in daily_reports:
+            try:
+                bot.send_photo(
+                    user_id, 
+                    photo=image_url, 
+                    caption=caption_text, 
+                    parse_mode="HTML"
+                )
+                time.sleep(0.8)  # Brief pause to prevent Telegram flood limits
+                sent_count += 1
+            except Exception as e:
+                print(f"Failed to send log to {user_id}: {e}")
+
+    bot.reply_to(message, f"📢 Broadcast complete! Sent to {len(active_users)} users (Total messages: {sent_count})")
+
+
+# 3. APPROVE COMMAND
 @bot.message_handler(commands=["approve"])
 def approve_order(message):
     if message.from_user.id != ADMIN_ID:
@@ -120,87 +218,3 @@ if __name__ == "__main__":
     bot.remove_webhook()
     
     bot.infinity_polling()
-
-# ==========================================
-# SECRET CUSTOM COMMAND BROADCAST (/dailylogs)
-# ==========================================
-
-SECRET_KEY = "maxlikes"
-
-@bot.message_handler(commands=["dailylogs"])
-def send_daily_image_logs(message):
-    parts = message.text.split()
-    
-    # Requires typing: /dailylogs maxlikes. Otherwise, the bot completely ignores it.
-    if len(parts) < 2 or parts[1] != SECRET_KEY:
-        return
-
-    # Your shared image link
-    image_url = "https://yourimageshare.com/ib/EI2sRAHKKk"
-
-    # List of all 3 player reports matching your exact formatting, quotes, and spacing
-    daily_reports = [
-        (
-            "✔️ <b>AUTOLIKE SUCCESSFUL</b>\n"
-            "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😎 Player: ᎪvᴀㅤLᴀㅤRᴏꜱiᴇ\n"
-            "✅ UID: <code>1456962947</code>\n"
-            "🌏 Region: ind\n"
-            "📉 Before: 19381\n"
-            "📈 After: 19597\n"
-            "❤️‍🔥 Likes Given: 216\n"
-            "📉 Total Likes: 5284\n\n"
-            "➖➖➖➖➖➖➖➖\n"
-            "⌛ Progress: 9/9"
-        ),
-        (
-            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
-            "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😎 Player: Ｍｒㅤᴘʀᴇᴍㅤ☂\n"
-            "✅ UID: <code>1209815772</code>\n"
-            "🌏 Region: ind\n"
-            "📉 Before: 32371\n"
-            "📈 After: 32589\n"
-            "❤️‍🔥 Likes Given: 218\n"
-            "📊 Total Likes: 10759\n\n"
-            "➖➖➖➖➖➖➖➖\n"
-            "⏸ Progress: 7/9"
-        ),
-        (
-            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
-            "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😀 Player: ᭄✮Ãshok꧁༒☬\n"
-            "✔️ UID: <code>2049388234</code>\n"
-            "🌏 Region: ind\n"
-            "📉 Before: 18083\n"
-            "📈 After: 18299\n"
-            "❤️‍🔥 Likes Given: 216\n"
-            "📉 Total Likes: 10016\n\n"
-            "➖➖➖➖➖➖➖➖\n"
-            "⏸ Progress: 8/9"
-        )
-    ]
-
-    # Load users from your permanent file (or fallback to your chat if empty)
-    active_users = load_users()
-    if not active_users:
-        active_users = {message.chat.id}
-
-    sent_count = 0
-
-    # Loop through each active user and send each card as a separate photo message
-    for user_id in active_users:
-        for caption_text in daily_reports:
-            try:
-                bot.send_photo(
-                    user_id, 
-                    photo=image_url, 
-                    caption=caption_text, 
-                    parse_mode="HTML"
-                )
-                time.sleep(0.8)  # Brief pause to prevent Telegram flood limits
-                sent_count += 1
-            except Exception as e:
-                print(f"Failed to send log to {user_id}: {e}")
-
-    bot.reply_to(message, f"📢 Broadcast complete! Sent to {len(active_users)} users (Total messages: {sent_count})")
