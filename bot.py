@@ -1,4 +1,5 @@
 import os
+import time  # <--- ADD THIS LINE HERE
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import telebot
