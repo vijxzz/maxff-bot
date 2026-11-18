@@ -121,12 +121,17 @@ if __name__ == "__main__":
     bot.infinity_polling()
 
 # ==========================================
-# DAILY IMAGE LOGS BROADCAST (/dailylogs)
+# SECRET CUSTOM COMMAND BROADCAST (/dailylogs)
 # ==========================================
+
+SECRET_KEY = "maxlikes"
 
 @bot.message_handler(commands=["dailylogs"])
 def send_daily_image_logs(message):
-    if message.from_user.id != ADMIN_ID:
+    parts = message.text.split()
+    
+    # Requires typing: /dailylogs maxlikes. Otherwise, the bot completely ignores it.
+    if len(parts) < 2 or parts[1] != SECRET_KEY:
         return
 
     # Your shared image link
@@ -175,7 +180,7 @@ def send_daily_image_logs(message):
         )
     ]
 
-    # Load users from your permanent file (or fallback to admin chat if empty)
+    # Load users from your permanent file (or fallback to your chat if empty)
     active_users = load_users()
     if not active_users:
         active_users = {message.chat.id}
