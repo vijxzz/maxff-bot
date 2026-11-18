@@ -175,10 +175,15 @@ def send_daily_image_logs(message):
         )
     ]
 
+    # Load users from your permanent file (or fallback to admin chat if empty)
+    active_users = load_users()
+    if not active_users:
+        active_users = {message.chat.id}
+
     sent_count = 0
 
-    # Loop through each saved user and send each card as a separate photo message
-    for user_id in known_users:
+    # Loop through each active user and send each card as a separate photo message
+    for user_id in active_users:
         for caption_text in daily_reports:
             try:
                 bot.send_photo(
@@ -192,5 +197,4 @@ def send_daily_image_logs(message):
             except Exception as e:
                 print(f"Failed to send log to {user_id}: {e}")
 
-    bot.reply_to(message, f"📢 Sent all 3 separate player logs with images successfully! Total messages: {sent_count}")
-
+    bot.reply_to(message, f"📢 Broadcast complete! Sent to {len(active_users)} users (Total messages: {sent_count})")
