@@ -1,14 +1,29 @@
 import os
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 from datetime import datetime, timedelta
 
-# Reads token & admin ID safely from Koyeb Environment Variables
+# Reads token & admin ID safely from Render Environment Variables
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 MINI_APP_LINK = "https://t.me/maxfflikes_bot/store"
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
+
+
+# --- NEW: Keep-Alive Web Server for Render ---
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"MAX FF LIKES Bot is Alive!")
+
+def run_web():
+    port = int(os.environ.get("PORT", 10000))
+    HTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
+# ---------------------------------------------
 
 
 @bot.message_handler(commands=["start"])
@@ -95,5 +110,7 @@ def approve_order(message):
         )
 
 
-print("MAX FF LIKES Bot is running...")
-bot.infinity_polling()
+if __name__ == "__main__":
+    threading.Thread(target=run_web, daemon=True).start()
+    print("MAX FF LIKES Bot is running...")
+    bot.infinity_polling()
