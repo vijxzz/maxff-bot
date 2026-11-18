@@ -78,47 +78,48 @@ def send_daily_image_logs(message):
     image_url = "https://yourimageshare.com/ib/EI2sRAHKKk"
 
     # List of all 3 player reports matching your exact formatting, quotes, and spacing
-    daily_reports = [
+        daily_reports = [
         (
             "✔️ <b>AUTOLIKE SUCCESSFUL</b>\n"
             "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😎 Player: ᎪvᴀㅤLᴀㅤRᴏꜱiᴇ\n"
-            "✅ UID: <code>1456962947</code>\n"
-            "🌏 Region: ind\n"
-            "📉 Before: 19381\n"
-            "📈 After: 19597\n"
-            "❤️‍🔥 Likes Given: 216\n"
-            "📉 Total Likes: 5284\n\n"
+            "😎 <b>Player:</b> ᎪvᴀㅤLᴀㅤRᴏꜱiᴇ\n"
+            "✅ <b>UID:</b> <code>1456962947</code>\n"
+            "🌏 <b>Region:</b> ind\n"
+            "📉 <b>Before:</b> 19381\n"
+            "📈 <b>After:</b> 19597\n"
+            "❤️‍🔥 <b>Likes Given:</b> 216\n"
+            "📉 <b>Total Likes:</b> 5284\n\n"
             "➖➖➖➖➖➖➖➖\n"
-            "⌛ Progress: 9/9"
+            "⌛ <b>Progress:</b> 9/9"
         ),
         (
             "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
             "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😎 Player: Ｍｒㅤᴘʀᴇᴍㅤ☂\n"
-            "✅ UID: <code>1209815772</code>\n"
-            "🌏 Region: ind\n"
-            "📉 Before: 32371\n"
-            "📈 After: 32589\n"
-            "❤️‍🔥 Likes Given: 218\n"
-            "📊 Total Likes: 10759\n\n"
+            "😎 <b>Player:</b> Ｍｒㅤᴘʀᴇᴍㅤ☂\n"
+            "✅ <b>UID:</b> <code>1209815772</code>\n"
+            "🌏 <b>Region:</b> ind\n"
+            "📉 <b>Before:</b> 32371\n"
+            "📈 <b>After:</b> 32589\n"
+            "❤️‍🔥 <b>Likes Given:</b> 218\n"
+            "📊 <b>Total Likes:</b> 10759\n\n"
             "➖➖➖➖➖➖➖➖\n"
-            "⏸ Progress: 7/9"
+            "⏸ <b>Progress:</b> 7/9"
         ),
         (
             "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
             "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😀 Player: ᭄✮Ãshok꧁༒☬\n"
-            "✔️ UID: <code>2049388234</code>\n"
-            "🌏 Region: ind\n"
-            "📉 Before: 18083\n"
-            "📈 After: 18299\n"
-            "❤️‍🔥 Likes Given: 216\n"
-            "📉 Total Likes: 10016\n\n"
+            "😀 <b>Player:</b> ᭄✮Ãshok꧁༒☬\n"
+            "✔️ <b>UID:</b> <code>2049388234</code>\n"
+            "🌏 <b>Region:</b> ind\n"
+            "📉 <b>Before:</b> 18083\n"
+            "📈 <b>After:</b> 18299\n"
+            "❤️‍🔥 <b>Likes Given:</b> 216\n"
+            "📉 <b>Total Likes:</b> 10016\n\n"
             "➖➖➖➖➖➖➖➖\n"
-            "⏸ Progress: 8/9"
+            "⏸ <b>Progress:</b> 8/9"
         )
     ]
+
 
     active_users = load_users()
     if not active_users:
