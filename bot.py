@@ -38,8 +38,9 @@ def send_welcome(message):
     bot.reply_to(
         message,
         "❤️‍🔥 <b>Welcome to MAX FF LIKES!</b>\n\n"
-        "⚡ <b>Speed:</b> 220 Likes / Day\n"
-        "🌍 <b>Regions:</b> 15 Global Servers\n\n"
+        "💫 <b>Speed:</b> 220 Likes / Day\n"
+        "🌍 <b>Regions:</b> 15 Global Servers\n"
+        "⚡️ <b>Fast & Reliable Service</b>\n\n"
         "Tap the button below to choose your package:",
         reply_markup=markup
     )
@@ -118,3 +119,78 @@ if __name__ == "__main__":
     bot.remove_webhook()
     
     bot.infinity_polling()
+
+# ==========================================
+# DAILY IMAGE LOGS BROADCAST (/dailylogs)
+# ==========================================
+
+@bot.message_handler(commands=["dailylogs"])
+def send_daily_image_logs(message):
+    if message.from_user.id != ADMIN_ID:
+        return
+
+    # Your shared image link
+    image_url = "https://yourimageshare.com/ib/EI2sRAHKKk"
+
+    # List of all 3 player reports matching your exact formatting, quotes, and spacing
+    daily_reports = [
+        (
+            "✔️ <b>AUTOLIKE SUCCESSFUL</b>\n"
+            "➖➖➖➖➖➖➖➖ ”\n\n"
+            "😎 Player: ᎪvᴀㅤLᴀㅤRᴏꜱiᴇ\n"
+            "✅ UID: <code>1456962947</code>\n"
+            "🌏 Region: ind\n"
+            "📉 Before: 19381\n"
+            "📈 After: 19597\n"
+            "❤️‍🔥 Likes Given: 216\n"
+            "📉 Total Likes: 5284\n\n"
+            "➖➖➖➖➖➖➖➖\n"
+            "⌛ Progress: 9/9"
+        ),
+        (
+            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
+            "➖➖➖➖➖➖➖➖ ”\n\n"
+            "😎 Player: Ｍｒㅤᴘʀᴇᴍㅤ☂\n"
+            "✅ UID: <code>1209815772</code>\n"
+            "🌏 Region: ind\n"
+            "📉 Before: 32371\n"
+            "📈 After: 32589\n"
+            "❤️‍🔥 Likes Given: 218\n"
+            "📊 Total Likes: 10759\n\n"
+            "➖➖➖➖➖➖➖➖\n"
+            "⏸ Progress: 7/9"
+        ),
+        (
+            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
+            "➖➖➖➖➖➖➖➖ ”\n\n"
+            "😀 Player: ᭄✮Ãshok꧁༒☬\n"
+            "✔️ UID: <code>2049388234</code>\n"
+            "🌏 Region: ind\n"
+            "📉 Before: 18083\n"
+            "📈 After: 18299\n"
+            "❤️‍🔥 Likes Given: 216\n"
+            "📉 Total Likes: 10016\n\n"
+            "➖➖➖➖➖➖➖➖\n"
+            "⏸ Progress: 8/9"
+        )
+    ]
+
+    sent_count = 0
+
+    # Loop through each saved user and send each card as a separate photo message
+    for user_id in known_users:
+        for caption_text in daily_reports:
+            try:
+                bot.send_photo(
+                    user_id, 
+                    photo=image_url, 
+                    caption=caption_text, 
+                    parse_mode="HTML"
+                )
+                time.sleep(0.8)  # Brief pause to prevent Telegram flood limits
+                sent_count += 1
+            except Exception as e:
+                print(f"Failed to send log to {user_id}: {e}")
+
+    bot.reply_to(message, f"📢 Sent all 3 separate player logs with images successfully! Total messages: {sent_count}")
+
