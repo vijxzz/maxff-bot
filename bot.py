@@ -13,7 +13,7 @@ MINI_APP_LINK = "https://t.me/maxfflikes_bot/store"
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 
 
-# --- NEW: Keep-Alive Web Server for Render ---
+# --- Keep-Alive Web Server for Render ---
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -23,7 +23,7 @@ class HealthHandler(BaseHTTPRequestHandler):
 def run_web():
     port = int(os.environ.get("PORT", 10000))
     HTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
-# ---------------------------------------------
+# ----------------------------------------
 
 
 @bot.message_handler(commands=["start"])
@@ -113,4 +113,8 @@ def approve_order(message):
 if __name__ == "__main__":
     threading.Thread(target=run_web, daemon=True).start()
     print("MAX FF LIKES Bot is running...")
+    
+    # Clears any stuck Telegram webhooks to fix 409 conflict errors
+    bot.remove_webhook()
+    
     bot.infinity_polling()
