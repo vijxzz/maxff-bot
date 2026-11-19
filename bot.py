@@ -80,10 +80,10 @@ def send_daily_image_logs(message):
     # List of all 3 player reports matching your exact formatting, quotes, and spacing
         daily_reports = [
         (
-            "<b>🛷 DAILY AUTOLIKE STARTED</b>\n"
+            "⚜️<b>DAILY AUTOLIKE STARTED</b>\n"
             "━━━━━━━━━━━━━━━━━━━━━\n\n"
             "📉 Total Active UIDs: 3"
-            "📍 Time: 04:00 AM IST"
+            "📍 Time: 09:50 AM IST"
         ),
         (
             "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
