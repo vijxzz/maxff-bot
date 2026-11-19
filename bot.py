@@ -80,15 +80,21 @@ def send_daily_image_logs(message):
     # List of all 3 player reports matching your exact formatting, quotes, and spacing
         daily_reports = [
         (
+            "<b>🛷 DAILY AUTOLIKE STARTED</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━\n\n"
+            "📉 Total Active UIDs: 3"
+            "📍 Time: 04:00 AM IST"
             "✔️ <b>AUTOLIKE SUCCESSFUL</b>\n"
+        ),
+        (
             "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😎 <b>Player:</b> ᎪvᴀㅤLᴀㅤRᴏꜱiᴇ\n"
-            "✅ <b>UID:</b> <code>1456962947</code>\n"
+            "😎 <b>Player:</b> ᴇᴡㅤᴍɪɴᴀᴛᴏ\n"
+            "✅ <b>UID:</b> <code>9654653324</code>\n"
             "🌏 <b>Region:</b> ind\n"
-            "📉 <b>Before:</b> 19381\n"
-            "📈 <b>After:</b> 19597\n"
-            "❤️‍🔥 <b>Likes Given:</b> 216\n"
-            "📉 <b>Total Likes:</b> 5284\n\n"
+            "📉 <b>Before:</b> 11082\n"
+            "📈 <b>After:</b> 11282\n"
+            "❤️‍🔥 <b>Likes Given:</b> 200\n"
+            "📉 <b>Total Likes:</b> 200\n\n"
             "➖➖➖➖➖➖➖➖\n"
             "⌛ <b>Progress:</b> 9/9"
         ),
@@ -98,12 +104,12 @@ def send_daily_image_logs(message):
             "😎 <b>Player:</b> Ｍｒㅤᴘʀᴇᴍㅤ☂\n"
             "✅ <b>UID:</b> <code>1209815772</code>\n"
             "🌏 <b>Region:</b> ind\n"
-            "📉 <b>Before:</b> 32371\n"
-            "📈 <b>After:</b> 32589\n"
-            "❤️‍🔥 <b>Likes Given:</b> 218\n"
-            "📊 <b>Total Likes:</b> 10759\n\n"
+            "📉 <b>Before:</b> 32589\n"
+            "📈 <b>After:</b> 32809\n"
+            "❤️‍🔥 <b>Likes Given:</b> 220\n"
+            "📊 <b>Total Likes:</b> 10979\n\n"
             "➖➖➖➖➖➖➖➖\n"
-            "⏸ <b>Progress:</b> 7/9"
+            "⏸ <b>Progress:</b> 6/7"
         ),
         (
             "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
@@ -111,10 +117,10 @@ def send_daily_image_logs(message):
             "😀 <b>Player:</b> ᭄✮Ãshok꧁༒☬\n"
             "✔️ <b>UID:</b> <code>2049388234</code>\n"
             "🌏 <b>Region:</b> ind\n"
-            "📉 <b>Before:</b> 18083\n"
-            "📈 <b>After:</b> 18299\n"
-            "❤️‍🔥 <b>Likes Given:</b> 216\n"
-            "📉 <b>Total Likes:</b> 10016\n\n"
+            "📉 <b>Before:</b> 18301\n"
+            "📈 <b>After:</b> 18520\n"
+            "❤️‍🔥 <b>Likes Given:</b> 219\n"
+            "📉 <b>Total Likes:</b> 10230\n\n"
             "➖➖➖➖➖➖➖➖\n"
             "⏸ <b>Progress:</b> 8/9"
         )
