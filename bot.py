@@ -84,9 +84,9 @@ def send_daily_image_logs(message):
             "━━━━━━━━━━━━━━━━━━━━━\n\n"
             "📉 Total Active UIDs: 3"
             "📍 Time: 04:00 AM IST"
-            "✔️ <b>AUTOLIKE SUCCESSFUL</b>\n"
         ),
         (
+            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
             "➖➖➖➖➖➖➖➖ ”\n\n"
             "😎 <b>Player:</b> ᴇᴡㅤᴍɪɴᴀᴛᴏ\n"
             "✅ <b>UID:</b> <code>9654653324</code>\n"
