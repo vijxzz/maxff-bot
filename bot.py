@@ -2,14 +2,18 @@ import os
 import time
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from datetime import datetime, timedelta
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
-from datetime import datetime, timedelta
 
-# Reads token & admin ID safely from Render Environment Variables
-BOT_TOKEN = os.environ.get("BOT_TOKEN")
-ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+ADMIN_ID_RAW = os.environ.get("ADMIN_ID", "0").strip()
+ADMIN_ID = int(ADMIN_ID_RAW) if ADMIN_ID_RAW.isdigit() else 0
 MINI_APP_LINK = "https://t.me/maxfflikes_bot/store"
+USERS_FILE = "known_users.txt"
+
+if not BOT_TOKEN:
+    raise RuntimeError("BOT_TOKEN environment variable is missing or empty.")
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 
@@ -21,32 +25,42 @@ class HealthHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"MAX FF LIKES Bot is Alive!")
 
+    def log_message(self, format, *args):
+        # Suppress noisy per-request HTTP health check logs
+        return
+
+
 def run_web():
     port = int(os.environ.get("PORT", 10000))
-    HTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
-# ----------------------------------------
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    server.serve_forever()
 
 
 # --- Persistent User Tracking Functions ---
-def load_users():
+def load_users() -> set[int]:
     try:
-        with open("known_users.txt", "r") as f:
-            return set(int(line.strip()) for line in f if line.strip().isdigit())
+        with open(USERS_FILE, "r", encoding="utf-8") as f:
+            return {int(line.strip()) for line in f if line.strip().isdigit()}
     except FileNotFoundError:
         return set()
 
-def save_user(user_id):
-    users = load_users()
-    if user_id not in users:
-        with open("known_users.txt", "a") as f:
-            f.write(f"{user_id}\n")
-# ----------------------------------------
+
+KNOWN_USERS: set[int] = load_users()
+USERS_LOCK = threading.Lock()
+
+
+def save_user(user_id: int) -> None:
+    with USERS_LOCK:
+        if user_id not in KNOWN_USERS:
+            KNOWN_USERS.add(user_id)
+            with open(USERS_FILE, "a", encoding="utf-8") as f:
+                f.write(f"{user_id}\n")
 
 
 # 1. START COMMAND
 @bot.message_handler(commands=["start"])
 def send_welcome(message):
-    save_user(message.chat.id)  # Automatically saves every user permanently
+    save_user(message.chat.id)
     markup = InlineKeyboardMarkup()
     markup.add(
         InlineKeyboardButton(
@@ -65,24 +79,24 @@ def send_welcome(message):
     )
 
 
-# 2. SECRET DAILY LOGS BROADCAST COMMAND (/dailylogs maxlikes)
+# 2. DAILY LOGS BROADCAST COMMAND (/dailylogs maxlikes)
 @bot.message_handler(commands=["dailylogs"])
 def send_daily_image_logs(message):
+    if ADMIN_ID and message.from_user.id != ADMIN_ID:
+        return
+
     parts = message.text.split()
-    
-    # Requires typing: /dailylogs maxlikes. Otherwise, the bot completely ignores it.
     if len(parts) < 2 or parts[1] != "maxlikes":
         return
 
-    # Your shared image link
+    # Ensure this is a direct image URL supported by Telegram sendPhoto
     image_url = "https://yourimageshare.com/ib/EI2sRAHKKk"
 
-    # List of all 3 player reports matching your exact formatting, quotes, and spacing
-        daily_reports = [
+    daily_reports = [
         (
             "⚜️<b>DAILY AUTOLIKE STARTED</b>\n"
             "━━━━━━━━━━━━━━━━━━━━━\n\n"
-            "📉 Total Active UIDs: 3"
+            "📉 Total Active UIDs: 3\n"
             "📍 Time: 09:50 AM IST"
         ),
         (
@@ -123,32 +137,35 @@ def send_daily_image_logs(message):
             "📉 <b>Total Likes:</b> 10230\n\n"
             "➖➖➖➖➖➖➖➖\n"
             "⏸ <b>Progress:</b> 8/9"
-        )
+        ),
     ]
 
+    with USERS_LOCK:
+        active_users = set(KNOWN_USERS)
 
-    active_users = load_users()
     if not active_users:
         active_users = {message.chat.id}
 
     sent_count = 0
 
-    # Loop through each active user and send each card as a separate photo message
     for user_id in active_users:
         for caption_text in daily_reports:
             try:
                 bot.send_photo(
-                    user_id, 
-                    photo=image_url, 
-                    caption=caption_text, 
+                    user_id,
+                    photo=image_url,
+                    caption=caption_text,
                     parse_mode="HTML"
                 )
-                time.sleep(0.8)  # Brief pause to prevent Telegram flood limits
+                time.sleep(0.8)
                 sent_count += 1
             except Exception as e:
                 print(f"Failed to send log to {user_id}: {e}")
 
-    bot.reply_to(message, f"📢 Broadcast complete! Sent to {len(active_users)} users (Total messages: {sent_count})")
+    bot.reply_to(
+        message,
+        f"📢 Broadcast complete! Sent to {len(active_users)} users (Total messages: {sent_count})"
+    )
 
 
 # 3. APPROVE COMMAND
@@ -173,6 +190,10 @@ def approve_order(message):
         days = int(days_str)
     except ValueError:
         bot.reply_to(message, "❌ <b>USER_ID</b> and <b>DAYS</b> must be numbers.")
+        return
+
+    if days <= 0:
+        bot.reply_to(message, "❌ <b>DAYS</b> must be greater than 0.")
         return
 
     total_likes = days * 220
@@ -220,8 +241,5 @@ def approve_order(message):
 if __name__ == "__main__":
     threading.Thread(target=run_web, daemon=True).start()
     print("MAX FF LIKES Bot is running...")
-    
-    # Clears any stuck Telegram webhooks to fix 409 conflict errors
     bot.remove_webhook()
-    
-    bot.infinity_polling()
+    bot.infinity_polling(skip_pending=True, timeout=20, long_polling_timeout=15)
