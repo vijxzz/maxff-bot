@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -10,6 +11,7 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 ADMIN_ID_RAW = os.environ.get("ADMIN_ID", "0").strip()
 ADMIN_ID = int(ADMIN_ID_RAW) if ADMIN_ID_RAW.isdigit() else 0
 MINI_APP_LINK = "https://t.me/maxfflikes_bot/store"
+BANNER_IMAGE_URL = "https://yourimageshare.com/ib/EI2sRAHKKk"
 USERS_FILE = "known_users.txt"
 
 if not BOT_TOKEN:
@@ -57,6 +59,30 @@ def save_user(user_id: int) -> None:
                 f.write(f"{user_id}\n")
 
 
+def auto_bold_html(raw_text: str) -> str:
+    """Wrap plain-text lines/labels in HTML <b> tags if no HTML tags are present."""
+    if not raw_text:
+        return ""
+    # If text already has HTML formatting tags, preserve it as-is
+    if re.search(r"</?(b|strong|i|em|u|ins|s|strike|del|code|pre)\b", raw_text, re.IGNORECASE):
+        return raw_text
+
+    lines = raw_text.splitlines()
+    formatted = []
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped:
+            formatted.append("")
+        elif idx == 0:
+            formatted.append(f"<b>{stripped}</b>")
+        elif ":" in stripped and not stripped.startswith("http"):
+            key, val = stripped.split(":", 1)
+            formatted.append(f"<b>{key.strip()}:</b>{val}")
+        else:
+            formatted.append(stripped)
+    return "\n".join(formatted)
+
+
 # 1. START COMMAND
 @bot.message_handler(commands=["start"])
 def send_welcome(message):
@@ -81,7 +107,72 @@ def send_welcome(message):
     )
 
 
-# 2. DAILY LOGS BROADCAST COMMAND (/dailylogs maxlikes)
+# 2. FLEXIBLE LOG BROADCAST COMMAND (/sendlog or /sendlog img)
+@bot.message_handler(commands=["sendlog"])
+def handle_sendlog(message):
+    if ADMIN_ID and message.from_user.id != ADMIN_ID:
+        return
+
+    with USERS_LOCK:
+        active_users = set(KNOWN_USERS)
+
+    if not active_users:
+        active_users = {message.chat.id}
+
+    args = message.text.split(maxsplit=1)[1].strip() if len(message.text.split(maxsplit=1)) > 1 else ""
+    use_banner = args.lower() in {"img", "photo", "banner"}
+
+    if message.reply_to_message:
+        source = message.reply_to_message
+        raw_payload = source.html_text or source.html_caption or ""
+        custom_photo = source.photo[-1].file_id if source.photo else None
+    else:
+        raw_parts = message.text.split("\n", 1)
+        raw_payload = raw_parts[1].strip() if len(raw_parts) > 1 else ""
+        custom_photo = None
+
+    if not raw_payload and not custom_photo:
+        bot.reply_to(
+            message,
+            "⚠️ <b>Nothing to send.</b>\n"
+            "Paste text after <code>/sendlog</code> on a new line, or reply to a message/photo with <code>/sendlog</code> or <code>/sendlog img</code>."
+        )
+        return
+
+    payload_html = auto_bold_html(raw_payload) if raw_payload else None
+
+    sent_count = 0
+    for user_id in active_users:
+        try:
+            if custom_photo:
+                bot.send_photo(
+                    user_id,
+                    photo=custom_photo,
+                    caption=payload_html,
+                    parse_mode="HTML"
+                )
+            elif use_banner:
+                bot.send_photo(
+                    user_id,
+                    photo=BANNER_IMAGE_URL,
+                    caption=payload_html,
+                    parse_mode="HTML"
+                )
+            else:
+                bot.send_message(
+                    user_id,
+                    text=payload_html,
+                    parse_mode="HTML"
+                )
+            sent_count += 1
+            time.sleep(0.5)
+        except Exception as e:
+            print(f"Failed to send /sendlog to {user_id}: {e}")
+
+    bot.reply_to(message, f"✅ Broadcast sent to {sent_count} user(s).")
+
+
+# 3. DAILY LOGS BROADCAST COMMAND (/dailylogs maxlikes)
 @bot.message_handler(commands=["dailylogs"])
 def send_daily_image_logs(message):
     if ADMIN_ID and message.from_user.id != ADMIN_ID:
@@ -91,54 +182,35 @@ def send_daily_image_logs(message):
     if len(parts) < 2 or parts[1] != "maxlikes":
         return
 
-    # Ensure this is a direct image URL supported by Telegram sendPhoto
-    image_url = "https://yourimageshare.com/ib/EI2sRAHKKk"
+    started_text = (
+        "⚜️ <b>DAILY LIKES STARTED</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n\n"
+        "📉 <b>Total Active UIDs:</b> 2\n"
+        "📍 <b>Time:</b> 11:23 AM IST"
+    )
 
-    daily_reports = [
+    player_cards = [
         (
-            "⚜️<b>DAILY AUTOLIKE STARTED</b>\n"
-            "━━━━━━━━━━━━━━━━━━━━━\n\n"
-            "📉 Total Active UIDs: 3\n"
-            "📍 Time: 09:50 AM IST"
+            "⚡ <b>AUTOLIKE DELIVERED</b> ✅\n\n"
+            "👤 <b>Player:</b> Maxx!!ﾠ\n"
+            "🆔 <b>UID:</b> <code>4146103764</code>\n"
+            "🌍 <b>Region:</b> <b>IND</b>\n\n"
+            "📉 <b>Before:</b> <b>2,719</b> ❄️\n"
+            "➕ <b>Given:</b> <b>218</b> 🧩\n"
+            "📈 <b>After:</b> <b>2,937</b> 🍁\n\n"
+            "⏳ <b>Days Left:</b> <b>11</b> 📆\n"
+            "📅 <b>Expiry:</b> <b>05-12-2026</b> 🗓️\n\n"
+            "💝 <b>Thank you for choosing us!</b>"
         ),
         (
-            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
-            "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😎 <b>Player:</b> ᴇᴡㅤᴍɪɴᴀᴛᴏ\n"
-            "✅ <b>UID:</b> <code>9654653324</code>\n"
-            "🌏 <b>Region:</b> ind\n"
-            "📉 <b>Before:</b> 11082\n"
-            "📈 <b>After:</b> 11282\n"
-            "❤️‍🔥 <b>Likes Given:</b> 200\n"
-            "📉 <b>Total Likes:</b> 200\n\n"
-            "➖➖➖➖➖➖➖➖\n"
-            "⌛ <b>Progress:</b> 9/9"
-        ),
-        (
-            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
-            "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😎 <b>Player:</b> Ｍｒㅤᴘʀᴇᴍㅤ☂\n"
-            "✅ <b>UID:</b> <code>1209815772</code>\n"
-            "🌏 <b>Region:</b> ind\n"
-            "📉 <b>Before:</b> 32589\n"
-            "📈 <b>After:</b> 32809\n"
-            "❤️‍🔥 <b>Likes Given:</b> 220\n"
-            "📊 <b>Total Likes:</b> 10979\n\n"
-            "➖➖➖➖➖➖➖➖\n"
-            "⏸ <b>Progress:</b> 6/7"
-        ),
-        (
-            "✅ <b>AUTOLIKE SUCCESSFUL</b>\n"
-            "➖➖➖➖➖➖➖➖ ”\n\n"
-            "😀 <b>Player:</b> ᭄✮Ãshok꧁༒☬\n"
-            "✔️ <b>UID:</b> <code>2049388234</code>\n"
-            "🌏 <b>Region:</b> ind\n"
-            "📉 <b>Before:</b> 18301\n"
-            "📈 <b>After:</b> 18520\n"
-            "❤️‍🔥 <b>Likes Given:</b> 219\n"
-            "📉 <b>Total Likes:</b> 10230\n\n"
-            "➖➖➖➖➖➖➖➖\n"
-            "⏸ <b>Progress:</b> 8/9"
+            "⚡ <b>MANUAL LIKE DELIVERED</b> ✅\n\n"
+            "👤 <b>Player:</b> MGTHALA⁷⁵\n"
+            "🆔 <b>UID:</b> <code>920272715</code>\n"
+            "🌍 <b>Region:</b> <b>IND</b>\n\n"
+            "📉 <b>Before:</b> <b>15,971</b> ❄️\n"
+            "➕ <b>Given:</b> <b>219</b> 🧩\n"
+            "📈 <b>After:</b> <b>16,190</b> 🍁\n\n"
+            "💝 <b>Thank you for choosing us!</b>"
         ),
     ]
 
@@ -151,11 +223,24 @@ def send_daily_image_logs(message):
     sent_count = 0
 
     for user_id in active_users:
-        for caption_text in daily_reports:
+        # 1st: Text-only start banner (no photo)
+        try:
+            bot.send_message(
+                user_id,
+                text=started_text,
+                parse_mode="HTML"
+            )
+            time.sleep(0.6)
+            sent_count += 1
+        except Exception as e:
+            print(f"Failed to send start banner to {user_id}: {e}")
+
+        # 2nd, 3rd...: Photo cards in exact order
+        for caption_text in player_cards:
             try:
                 bot.send_photo(
                     user_id,
-                    photo=image_url,
+                    photo=BANNER_IMAGE_URL,
                     caption=caption_text,
                     parse_mode="HTML"
                 )
@@ -170,7 +255,7 @@ def send_daily_image_logs(message):
     )
 
 
-# 3. APPROVE COMMAND
+# 4. APPROVE COMMAND
 @bot.message_handler(commands=["approve"])
 def approve_order(message):
     if message.from_user.id != ADMIN_ID:
