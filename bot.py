@@ -2,6 +2,7 @@ import os
 import re
 import time
 import threading
+from html import unescape
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from datetime import datetime, timedelta
 import telebot
@@ -28,7 +29,6 @@ class HealthHandler(BaseHTTPRequestHandler):
         self.wfile.write(b"MAX FF LIKES Bot is Alive!")
 
     def log_message(self, format, *args):
-        # Suppress noisy per-request HTTP health check logs
         return
 
 
@@ -38,7 +38,7 @@ def run_web():
     server.serve_forever()
 
 
-# --- Persistent User Tracking Functions ---
+# --- Persistent User Tracking & State ---
 def load_users() -> set[int]:
     try:
         with open(USERS_FILE, "r", encoding="utf-8") as f:
@@ -61,27 +61,39 @@ def save_user(user_id: int) -> None:
                 f.write(f"{user_id}\n")
 
 
-def auto_bold_html(raw_text: str) -> str:
-    """Wrap plain-text lines/labels in HTML <b> tags if no HTML tags are present."""
+def format_broadcast_html(raw_text: str) -> str:
+    """Support both <b>...</b> and **...** bold formatting cleanly."""
     if not raw_text:
         return ""
-    if re.search(r"</?(b|strong|i|em|u|ins|s|strike|del|code|pre)\b", raw_text, re.IGNORECASE):
-        return raw_text
 
-    lines = raw_text.splitlines()
-    formatted = []
-    for idx, line in enumerate(lines):
-        stripped = line.strip()
-        if not stripped:
-            formatted.append("")
-        elif idx == 0:
-            formatted.append(f"<b>{stripped}</b>")
-        elif ":" in stripped and not stripped.startswith("http"):
-            key, val = stripped.split(":", 1)
-            formatted.append(f"<b>{key.strip()}:</b>{val}")
-        else:
-            formatted.append(stripped)
-    return "\n".join(formatted)
+    text = raw_text.strip()
+
+    # Repair split closing tags like `</\nb>` -> `</b>`
+    text = re.sub(r"</\s*\n\s*b\s*>", "</b>", text, flags=re.IGNORECASE)
+    text = re.sub(r"</\s*\n\s*code\s*>", "</code>", text, flags=re.IGNORECASE)
+
+    # Convert **bold** (including multi-line) into <b>bold</b>
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text, flags=re.DOTALL)
+
+    # Balance unclosed <b> tags if any got cut off
+    open_b = len(re.findall(r"<b>", text, flags=re.IGNORECASE))
+    close_b = len(re.findall(r"</b>", text, flags=re.IGNORECASE))
+    if open_b > close_b:
+        text += "</b>" * (open_b - close_b)
+
+    # Balance unclosed <code> tags if any got cut off
+    open_c = len(re.findall(r"<code>", text, flags=re.IGNORECASE))
+    close_c = len(re.findall(r"</code>", text, flags=re.IGNORECASE))
+    if open_c > close_c:
+        text += "</code>" * (open_c - close_c)
+
+    return text
+
+
+def strip_markup_to_plain(html_text: str) -> str:
+    """Fallback plain text if HTML parsing ever fails."""
+    no_tags = re.sub(r"<[^>]+>", "", html_text)
+    return unescape(no_tags)
 
 
 def get_broadcast_targets(fallback_chat_id: int) -> set[int]:
@@ -90,39 +102,57 @@ def get_broadcast_targets(fallback_chat_id: int) -> set[int]:
     return targets if targets else {fallback_chat_id}
 
 
+def send_single_target(user_id: int, formatted_text: str | None, use_banner: bool, custom_photo: str | None) -> bool:
+    plain_fallback = strip_markup_to_plain(formatted_text) if formatted_text else None
+
+    if custom_photo:
+        try:
+            bot.send_photo(user_id, photo=custom_photo, caption=formatted_text, parse_mode="HTML")
+            return True
+        except Exception:
+            bot.send_photo(user_id, photo=custom_photo, caption=plain_fallback)
+            return True
+
+    if use_banner:
+        try:
+            bot.send_photo(user_id, photo=BANNER_IMAGE_URL, caption=formatted_text, parse_mode="HTML")
+            return True
+        except Exception:
+            # If BANNER_IMAGE_URL is unreachable or invalid, still deliver text instead of failing
+            try:
+                bot.send_message(user_id, text=formatted_text or "", parse_mode="HTML")
+                return True
+            except Exception:
+                bot.send_message(user_id, text=plain_fallback or "")
+                return True
+
+    try:
+        bot.send_message(user_id, text=formatted_text or "", parse_mode="HTML")
+        return True
+    except Exception:
+        bot.send_message(user_id, text=plain_fallback or "")
+        return True
+
+
 def dispatch_broadcast(admin_chat_id: int, raw_text: str, use_banner: bool, custom_photo: str | None) -> None:
-    payload_html = auto_bold_html(raw_text) if raw_text else None
+    formatted_text = format_broadcast_html(raw_text) if raw_text else None
     targets = get_broadcast_targets(admin_chat_id)
     sent_count = 0
+    failed_count = 0
 
     for user_id in targets:
         try:
-            if custom_photo:
-                bot.send_photo(
-                    user_id,
-                    photo=custom_photo,
-                    caption=payload_html,
-                    parse_mode="HTML"
-                )
-            elif use_banner:
-                bot.send_photo(
-                    user_id,
-                    photo=BANNER_IMAGE_URL,
-                    caption=payload_html,
-                    parse_mode="HTML"
-                )
-            else:
-                bot.send_message(
-                    user_id,
-                    text=payload_html,
-                    parse_mode="HTML"
-                )
-            sent_count += 1
+            if send_single_target(user_id, formatted_text, use_banner, custom_photo):
+                sent_count += 1
             time.sleep(0.5)
         except Exception as e:
+            failed_count += 1
             print(f"Failed to send /sendlog to {user_id}: {e}")
 
-    bot.send_message(admin_chat_id, f"✅ Broadcast sent to {sent_count} user(s).")
+    summary = f"✅ Broadcast sent to {sent_count} user(s)."
+    if failed_count:
+        summary += f"\n⚠️ Failed for {failed_count} user(s)."
+    bot.send_message(admin_chat_id, summary)
 
 
 # 1. START COMMAND
@@ -164,7 +194,7 @@ def cancel_action(message):
         bot.reply_to(message, "ℹ️ Nothing active to cancel.")
 
 
-# 3. SENDLOG BROADCAST COMMAND (with or without image)
+# 3. SENDLOG BROADCAST COMMAND (/sendlog or /sendlog img)
 @bot.message_handler(commands=["sendlog"])
 def handle_sendlog(message):
     if ADMIN_ID and message.from_user.id != ADMIN_ID:
@@ -176,7 +206,7 @@ def handle_sendlog(message):
 
     if message.reply_to_message:
         source = message.reply_to_message
-        raw_payload = source.html_text or source.html_caption or ""
+        raw_payload = source.text or source.caption or source.html_text or source.html_caption or ""
         custom_photo = source.photo[-1].file_id if source.photo else None
         if not raw_payload and not custom_photo:
             bot.reply_to(message, "⚠️ Replied message has no text or photo. Send /cancel to exit.")
@@ -184,14 +214,12 @@ def handle_sendlog(message):
         dispatch_broadcast(message.chat.id, raw_payload, use_banner, custom_photo)
         return
 
-    # If user typed `/sendlog` or `/sendlog img` with text on new lines right away
     if "\n" in message.text:
         inline_text = message.text.split("\n", 1)[1].strip()
         if inline_text:
             dispatch_broadcast(message.chat.id, inline_text, use_banner, None)
             return
 
-    # Otherwise wait for next message, or let user run /cancel
     with STATE_LOCK:
         PENDING_STATES[message.from_user.id] = {
             "mode": "sendlog",
@@ -201,7 +229,7 @@ def handle_sendlog(message):
     mode_label = "with banner image" if use_banner else "text only"
     bot.reply_to(
         message,
-        f"✍️ Send the log text or photo now (<b>{mode_label}</b>), or send <code>/cancel</code> if you don't want to add it."
+        f"✍️ Send your text or photo now (<b>{mode_label}</b>), or send <code>/cancel</code> if you don't want to add it."
     )
 
 
@@ -287,7 +315,7 @@ def handle_pending_input(message):
     if not state or state.get("mode") != "sendlog":
         return
 
-    raw_text = message.html_text or message.html_caption or ""
+    raw_text = message.text or message.caption or message.html_text or message.html_caption or ""
     custom_photo = message.photo[-1].file_id if message.photo else None
     use_banner = bool(state.get("use_banner"))
 
