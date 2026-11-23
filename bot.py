@@ -49,6 +49,8 @@ def load_users() -> set[int]:
 
 KNOWN_USERS: set[int] = load_users()
 USERS_LOCK = threading.Lock()
+PENDING_STATES: dict[int, dict] = {}
+STATE_LOCK = threading.Lock()
 
 
 def save_user(user_id: int) -> None:
@@ -63,7 +65,6 @@ def auto_bold_html(raw_text: str) -> str:
     """Wrap plain-text lines/labels in HTML <b> tags if no HTML tags are present."""
     if not raw_text:
         return ""
-    # If text already has HTML formatting tags, preserve it as-is
     if re.search(r"</?(b|strong|i|em|u|ins|s|strike|del|code|pre)\b", raw_text, re.IGNORECASE):
         return raw_text
 
@@ -83,66 +84,18 @@ def auto_bold_html(raw_text: str) -> str:
     return "\n".join(formatted)
 
 
-# 1. START COMMAND
-@bot.message_handler(commands=["start"])
-def send_welcome(message):
-    save_user(message.chat.id)
-    markup = InlineKeyboardMarkup()
-    markup.add(
-        InlineKeyboardButton(
-            text="🛒 Open MAX FF LIKES Store",
-            url=MINI_APP_LINK
-        )
-    )
-    bot.reply_to(
-        message,
-        "❤️‍🔥 <b>Welcome to MAX FF LIKES!</b>\n\n"
-        "💫 <b>Speed:</b> 220 Likes / Day\n"
-        "🌍 <b>Regions:</b> 15 Global Servers\n"
-        "⚡️ <b>Fast & Reliable Service</b>\n\n"
-        "🔥 <b>DEMO AVAILABLE — ₹20 ONLY!</b> 🔥\n"
-        "⚜️ <b>Quick Trial Access</b>\n\n"
-        "Tap the button below to choose your package:",
-        reply_markup=markup
-    )
-
-
-# 2. FLEXIBLE LOG BROADCAST COMMAND (/sendlog or /sendlog img)
-@bot.message_handler(commands=["sendlog"])
-def handle_sendlog(message):
-    if ADMIN_ID and message.from_user.id != ADMIN_ID:
-        return
-
+def get_broadcast_targets(fallback_chat_id: int) -> set[int]:
     with USERS_LOCK:
-        active_users = set(KNOWN_USERS)
+        targets = set(KNOWN_USERS)
+    return targets if targets else {fallback_chat_id}
 
-    if not active_users:
-        active_users = {message.chat.id}
 
-    args = message.text.split(maxsplit=1)[1].strip() if len(message.text.split(maxsplit=1)) > 1 else ""
-    use_banner = args.lower() in {"img", "photo", "banner"}
-
-    if message.reply_to_message:
-        source = message.reply_to_message
-        raw_payload = source.html_text or source.html_caption or ""
-        custom_photo = source.photo[-1].file_id if source.photo else None
-    else:
-        raw_parts = message.text.split("\n", 1)
-        raw_payload = raw_parts[1].strip() if len(raw_parts) > 1 else ""
-        custom_photo = None
-
-    if not raw_payload and not custom_photo:
-        bot.reply_to(
-            message,
-            "⚠️ <b>Nothing to send.</b>\n"
-            "Paste text after <code>/sendlog</code> on a new line, or reply to a message/photo with <code>/sendlog</code> or <code>/sendlog img</code>."
-        )
-        return
-
-    payload_html = auto_bold_html(raw_payload) if raw_payload else None
-
+def dispatch_broadcast(admin_chat_id: int, raw_text: str, use_banner: bool, custom_photo: str | None) -> None:
+    payload_html = auto_bold_html(raw_text) if raw_text else None
+    targets = get_broadcast_targets(admin_chat_id)
     sent_count = 0
-    for user_id in active_users:
+
+    for user_id in targets:
         try:
             if custom_photo:
                 bot.send_photo(
@@ -169,89 +122,86 @@ def handle_sendlog(message):
         except Exception as e:
             print(f"Failed to send /sendlog to {user_id}: {e}")
 
-    bot.reply_to(message, f"✅ Broadcast sent to {sent_count} user(s).")
+    bot.send_message(admin_chat_id, f"✅ Broadcast sent to {sent_count} user(s).")
 
 
-# 3. DAILY LOGS BROADCAST COMMAND (/dailylogs maxlikes)
-@bot.message_handler(commands=["dailylogs"])
-def send_daily_image_logs(message):
+# 1. START COMMAND
+@bot.message_handler(commands=["start"])
+def send_welcome(message):
+    save_user(message.chat.id)
+    markup = InlineKeyboardMarkup()
+    markup.add(
+        InlineKeyboardButton(
+            text="🛒 Open MAX FF LIKES Store",
+            url=MINI_APP_LINK
+        )
+    )
+    bot.reply_to(
+        message,
+        "❤️‍🔥 <b>Welcome to MAX FF LIKES!</b>\n\n"
+        "💫 <b>Speed:</b> 220 Likes / Day\n"
+        "🌍 <b>Regions:</b> 15 Global Servers\n"
+        "⚡️ <b>Fast & Reliable Service</b>\n\n"
+        "🔥 <b>DEMO AVAILABLE — ₹20 ONLY!</b> 🔥\n"
+        "⚜️ <b>Quick Trial Access</b>\n\n"
+        "Tap the button below to choose your package:",
+        reply_markup=markup
+    )
+
+
+# 2. CANCEL COMMAND
+@bot.message_handler(commands=["cancel"])
+def cancel_action(message):
     if ADMIN_ID and message.from_user.id != ADMIN_ID:
         return
 
-    parts = message.text.split()
-    if len(parts) < 2 or parts[1] != "maxlikes":
+    with STATE_LOCK:
+        had_state = PENDING_STATES.pop(message.from_user.id, None) is not None
+
+    if had_state:
+        bot.reply_to(message, "🛑 Cancelled.")
+    else:
+        bot.reply_to(message, "ℹ️ Nothing active to cancel.")
+
+
+# 3. SENDLOG BROADCAST COMMAND (with or without image)
+@bot.message_handler(commands=["sendlog"])
+def handle_sendlog(message):
+    if ADMIN_ID and message.from_user.id != ADMIN_ID:
         return
 
-    started_text = (
-        "⚜️ <b>DAILY LIKES STARTED</b>\n"
-        "━━━━━━━━━━━━━━━━━━━━━\n\n"
-        "📉 <b>Total Active UIDs:</b> 2\n"
-        "📍 <b>Time:</b> 11:23 AM IST"
-    )
+    parts = message.text.split(maxsplit=1)
+    args = parts[1].strip().lower() if len(parts) > 1 else ""
+    use_banner = args in {"img", "photo", "banner"}
 
-    player_cards = [
-        (
-            "⚡ <b>AUTOLIKE DELIVERED</b> ✅\n\n"
-            "👤 <b>Player:</b> Maxx!!ﾠ\n"
-            "🆔 <b>UID:</b> <code>4146103764</code>\n"
-            "🌍 <b>Region:</b> <b>IND</b>\n\n"
-            "📉 <b>Before:</b> <b>2,719</b> ❄️\n"
-            "➕ <b>Given:</b> <b>218</b> 🧩\n"
-            "📈 <b>After:</b> <b>2,937</b> 🍁\n\n"
-            "⏳ <b>Days Left:</b> <b>11</b> 📆\n"
-            "📅 <b>Expiry:</b> <b>05-12-2026</b> 🗓️\n\n"
-            "💝 <b>Thank you for choosing us!</b>"
-        ),
-        (
-            "⚡ <b>MANUAL LIKE DELIVERED</b> ✅\n\n"
-            "👤 <b>Player:</b> MGTHALA⁷⁵\n"
-            "🆔 <b>UID:</b> <code>920272715</code>\n"
-            "🌍 <b>Region:</b> <b>IND</b>\n\n"
-            "📉 <b>Before:</b> <b>15,971</b> ❄️\n"
-            "➕ <b>Given:</b> <b>219</b> 🧩\n"
-            "📈 <b>After:</b> <b>16,190</b> 🍁\n\n"
-            "💝 <b>Thank you for choosing us!</b>"
-        ),
-    ]
+    if message.reply_to_message:
+        source = message.reply_to_message
+        raw_payload = source.html_text or source.html_caption or ""
+        custom_photo = source.photo[-1].file_id if source.photo else None
+        if not raw_payload and not custom_photo:
+            bot.reply_to(message, "⚠️ Replied message has no text or photo. Send /cancel to exit.")
+            return
+        dispatch_broadcast(message.chat.id, raw_payload, use_banner, custom_photo)
+        return
 
-    with USERS_LOCK:
-        active_users = set(KNOWN_USERS)
+    # If user typed `/sendlog` or `/sendlog img` with text on new lines right away
+    if "\n" in message.text:
+        inline_text = message.text.split("\n", 1)[1].strip()
+        if inline_text:
+            dispatch_broadcast(message.chat.id, inline_text, use_banner, None)
+            return
 
-    if not active_users:
-        active_users = {message.chat.id}
+    # Otherwise wait for next message, or let user run /cancel
+    with STATE_LOCK:
+        PENDING_STATES[message.from_user.id] = {
+            "mode": "sendlog",
+            "use_banner": use_banner
+        }
 
-    sent_count = 0
-
-    for user_id in active_users:
-        # 1st: Text-only start banner (no photo)
-        try:
-            bot.send_message(
-                user_id,
-                text=started_text,
-                parse_mode="HTML"
-            )
-            time.sleep(0.6)
-            sent_count += 1
-        except Exception as e:
-            print(f"Failed to send start banner to {user_id}: {e}")
-
-        # 2nd, 3rd...: Photo cards in exact order
-        for caption_text in player_cards:
-            try:
-                bot.send_photo(
-                    user_id,
-                    photo=BANNER_IMAGE_URL,
-                    caption=caption_text,
-                    parse_mode="HTML"
-                )
-                time.sleep(0.8)
-                sent_count += 1
-            except Exception as e:
-                print(f"Failed to send log to {user_id}: {e}")
-
+    mode_label = "with banner image" if use_banner else "text only"
     bot.reply_to(
         message,
-        f"📢 Broadcast complete! Sent to {len(active_users)} users (Total messages: {sent_count})"
+        f"✍️ Send the log text or photo now (<b>{mode_label}</b>), or send <code>/cancel</code> if you don't want to add it."
     )
 
 
@@ -323,6 +273,29 @@ def approve_order(message):
             f"Send this activation link to them manually in DM:\n"
             f"<code>{activation_url}</code>"
         )
+
+
+# 5. PENDING INPUT HANDLER FOR /sendlog
+@bot.message_handler(content_types=["text", "photo"], func=lambda m: True)
+def handle_pending_input(message):
+    if message.text and message.text.startswith("/"):
+        return
+
+    with STATE_LOCK:
+        state = PENDING_STATES.pop(message.from_user.id, None)
+
+    if not state or state.get("mode") != "sendlog":
+        return
+
+    raw_text = message.html_text or message.html_caption or ""
+    custom_photo = message.photo[-1].file_id if message.photo else None
+    use_banner = bool(state.get("use_banner"))
+
+    if not raw_text and not custom_photo:
+        bot.reply_to(message, "⚠️ Empty input. Cancelled.")
+        return
+
+    dispatch_broadcast(message.chat.id, raw_text, use_banner, custom_photo)
 
 
 if __name__ == "__main__":
