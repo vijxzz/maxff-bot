@@ -74,6 +74,8 @@ def send_welcome(message):
         "💫 <b>Speed:</b> 220 Likes / Day\n"
         "🌍 <b>Regions:</b> 15 Global Servers\n"
         "⚡️ <b>Fast & Reliable Service</b>\n\n"
+        "🔥 <b>DEMO AVAILABLE — ₹20 ONLY!</b> 🔥\n"
+        "⚜️ <b>Quick Trial Access</b>\n\n"
         "Tap the button below to choose your package:",
         reply_markup=markup
     )
