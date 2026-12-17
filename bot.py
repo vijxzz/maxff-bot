@@ -11,7 +11,7 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 ADMIN_ID_RAW = os.environ.get("ADMIN_ID", "0").strip()
 ADMIN_ID = int(ADMIN_ID_RAW) if ADMIN_ID_RAW.isdigit() else 0
-MINI_APP_LINK = "https://t.me/maxfflikes_bot/store"
+MINI_APP_LINK = "https://t.me/maxapprovalbot/order"
 # Replace with a direct image URL (ending in .jpg / .png / .webp) if using `/sendlog img`
 BANNER_IMAGE_URL = "https://yourimageshare.com/ib/EI2sRAHKKk"
 USERS_FILE = "known_users.txt"
@@ -313,7 +313,7 @@ def approve_order(message):
     except Exception:
         bot.reply_to(
             message,
-            f"⚠️ <b>Could not DM Buyer ({buyer_id}) directly</b> (they haven't pressed /start in @maxfflikes_bot yet).\n\n"
+            f"⚠️ <b>Could not DM Buyer ({buyer_id}) directly</b> (they haven't pressed /start in @maxapprovalbot yet).\n\n"
             f"Send this activation link to them manually in DM:\n"
             f"<code>{activation_url}</code>"
         )
